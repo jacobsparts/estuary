@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "estuary-gateway"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["httpx[socks]>=0.28,<0.29", "starlette>=0.47,<1", "uvicorn>=0.34,<1", "pydantic>=2.11,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+estuary-gateway = "estuary_gateway.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["estuary_gateway*", "ui"]
+
+[tool.setuptools.package-data]
+ui = ["*.html", "*.js", "*.css", "*.svg", "vendor/*"]

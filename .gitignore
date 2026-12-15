@@ -1,0 +1,22 @@
+# Python and build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.coverage*
+/build/
+/dist/
+
+# Local configuration, credentials, and runtime state
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.db-*
+/config.json
+/deploy/config.json
+/.state*/

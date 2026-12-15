@@ -1,0 +1,41 @@
+{
+  "retain_requests": 500,
+  "connections": {
+    "native": {
+      "base_url": "http://127.0.0.1:9001/v1",
+      "transport": "responses",
+      "auth": "none",
+      "credential_selection": "priority",
+      "concurrency": 4,
+      "models": {"native-demo": {"concurrency": 2, "price_per_million": 1.5}}
+    },
+    "compatible": {
+      "base_url": "http://127.0.0.1:9002/v1",
+      "transport": "chat",
+      "force_stream": true,
+      "auth": "none",
+      "concurrency": 2,
+      "models": {"chat-demo": {}}
+    }
+  },
+  "routes": {
+    "demo": {
+      "route_timeout_s": 21,
+      "target_timeout_s": 10,
+      "targets": [
+        {"connection": "native", "model": "native-demo"},
+        {"connection": "compatible", "model": "chat-demo"}
+      ]
+    },
+    "demo-auto": {
+      "strategy": "auto",
+      "route_timeout_s": 21,
+      "target_timeout_s": 10,
+      "weights": {"cost": 1, "latency": 1, "success": 3},
+      "targets": [
+        {"connection": "native", "model": "native-demo"},
+        {"connection": "compatible", "model": "chat-demo"}
+      ]
+    }
+  }
+}

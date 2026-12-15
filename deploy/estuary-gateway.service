@@ -1,0 +1,15 @@
+[Unit]
+Description=Estuary inference gateway and operator UI
+
+[Service]
+User=estuary
+WorkingDirectory=/opt/estuary
+UMask=0077
+ExecStart=/opt/estuary/.venv/bin/python -m estuary_gateway --config /var/lib/estuary/config.json --database /var/lib/estuary/gateway.sqlite --host 127.0.0.1 --port 8781
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
