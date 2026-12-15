@@ -16,6 +16,8 @@ estuary-gateway = "estuary_gateway.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["estuary_gateway*", "ui"]
+exclude = ["estuary_gateway.plugins.*.tests*", "estuary_gateway.plugins.*.scripts*"]
 
 [tool.setuptools.package-data]
+"*" = ["README.md"]
 ui = ["*.html", "*.js", "*.css", "*.svg", "vendor/*"]

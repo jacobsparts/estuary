@@ -17,7 +17,7 @@ from starlette.routing import Route
 from .config import Target
 from .credentials import OperatorSessions, password_hash
 from .gateway import failure_diagnostics, json_response, request_bytes
-from .transports import TRANSPORTS, build, capabilities, selectors
+from .transports.registry import TRANSPORTS, build, capabilities, selectors
 from .transports.contract import AttemptFailure, Services, Upstream
 from .transports.wire import dump, loads
 

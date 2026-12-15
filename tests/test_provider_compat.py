@@ -6,7 +6,7 @@ import pytest
 
 from estuary_gateway.config import Config, Credential
 from estuary_gateway.gateway import Gateway
-from estuary_gateway.transports import TRANSPORTS
+from estuary_gateway.transports.registry import TRANSPORTS
 from estuary_gateway.transports.chat import Chat
 from estuary_gateway.transports.contract import AttemptFailure, Capabilities, Interaction, ProtocolError
 from test_gateway import provision, record

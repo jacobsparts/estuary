@@ -23,7 +23,7 @@ from starlette.routing import Route
 from .credentials import Credentials, digest
 from .config import Config, Route as RouteSpec, Target, atomic_save
 from .state import Routing, Store
-from .transports import TRANSPORTS, build, selectors
+from .transports.registry import TRANSPORTS, build, selectors
 from .transports.contract import (AccountCheckbox, AttemptFailure, Interaction, ProjectionError, ProtocolError, ProviderAction,
                                   Services, Transport, Upstream)
 from .transports.wire import dump, loads

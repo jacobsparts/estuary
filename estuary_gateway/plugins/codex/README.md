@@ -1,5 +1,10 @@
 # Codex accounts
 
+This plugin ships with Estuary. Its only credential selection strategy is
+`reset-aware`. To remove it, first remove the managed accounts and their
+connections in the console, then delete `estuary_gateway/plugins/codex/`
+and restart from source or rebuild and reinstall Estuary.
+
 Create a connection with `"transport": "codex"` and `"auth": "managed"`. Codex endpoints are fixed trusted provider URLs, so `base_url` is optional and unused. Each managed account may use Direct or a saved proxy; every enrollment, refresh, inference, catalog, inspection, and removal call uses the shared HTTP client selected for that account.
 
 ```json
@@ -36,4 +41,4 @@ Codex always requests upstream SSE, reconstructs missing terminal text and funct
 
 Codex checks account caches at startup and roughly once a minute thereafter. It fetches usage only when the snapshot is missing or at least an hour old, and reset-credit inventory only when missing or at least 12 hours old. Headers and stream events update cached usage. Like standalone `codex-gateway`, Estuary sends a real, staggered `gpt-5.6-luna` inference ping to each usable account about every five hours, even while idle. These pings can consume upstream quota and are not client requests.
 
-**Quota** shows cached provider data inline for each credential. The **↻** button fetches current usage and credits without spending anything. **Apply reset credit** is separately confirmed. Automatic resets require per-account opt-in via **Configuration → Connections → Connection settings → Managed accounts**; they can recheck the provider and spend credits nearing expiry or when a connection’s valid account pool is depleted.
+**Quota** shows cached provider data inline for each credential. The **↻** button fetches current usage and credits without spending anything. **Apply reset credit** is separately confirmed. Automatic resets require per-account opt-in via **Configuration → Connections → Connection settings → Managed accounts**; they can recheck the provider and spend credits nearing expiry or when a connection’s valid account pool is depleted. The plugin records an idempotency marker before submission and does not automatically retry an uncertain spend.

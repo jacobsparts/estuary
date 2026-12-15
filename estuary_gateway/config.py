@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 
-from .transports import TRANSPORTS, capabilities, selectors
+from .transports.registry import TRANSPORTS, capabilities, selectors
 
 Name = Annotated[str, StringConstraints(min_length=1, max_length=256, strip_whitespace=False)]
 Positive = Annotated[int, Field(gt=0)]

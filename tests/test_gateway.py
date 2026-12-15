@@ -1406,7 +1406,14 @@ def test_rolling_limit_boundary_retention_and_restart(service):
             assert gw.store.db.execute("SELECT count(*) FROM rolling_usage").fetchone()[0] == 0
     asyncio.run(run())
 
-def test_managed_rolling_limits_persist_without_secrets(tmp_path):
+def test_managed_rolling_limits_persist_without_secrets(tmp_path, monkeypatch):
+    from estuary_gateway.transports.registry import TRANSPORTS
+    from estuary_gateway.transports.contract import Capabilities
+
+    class Managed:
+        capabilities = Capabilities(auth=("managed",), managed=True)
+
+    monkeypatch.setitem(TRANSPORTS, "managed-test", Managed)
     path = tmp_path / "managed.sqlite"
     config_path = tmp_path / "config.json"
     config_path.write_text(json.dumps(config()))
@@ -1414,7 +1421,7 @@ def test_managed_rolling_limits_persist_without_secrets(tmp_path):
     try:
         cfg = config()
         cfg["connections"]["native"]["auth"] = "managed"
-        cfg["connections"]["native"]["transport"] = "codex"
+        cfg["connections"]["native"]["transport"] = "managed-test"
         cfg["connections"]["native"].pop("credential_selection", None)
         first.apply(json.dumps(cfg))
         account = first.credentials.create_managed("native", "Managed")

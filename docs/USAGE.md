@@ -16,7 +16,7 @@ transport that matches the provider's API, not your application's client:
 | --- | --- | --- |
 | Responses | `responses` | Provider API base URL, including any version prefix |
 | Chat Completions | `chat` | Same URL convention; Estuary translates supported requests |
-| Codex managed login | `codex` | No base URL; follow [Codex enrollment](CODEX.md) |
+| Plugin-specific protocol | Plugin name | Follow the plugin’s authentication and endpoint instructions |
 
 If the provider endpoint is `https://provider.example/v1/responses`, enter
 `https://provider.example/v1`, **not** the full endpoint. Replace the example

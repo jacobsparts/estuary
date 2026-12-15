@@ -10,6 +10,20 @@ like `responses.py` or `chat.py`, or a subpackage for a larger implementation.
 Each gateway application owns one instance per registered transport. Keep
 per-request state local: one instance handles concurrent attempts.
 
+## Bundled plugins
+
+Each package at `estuary_gateway/plugins/<name>/` with an `__init__.py`
+exports `Plugin` from `transport.py`. The directory name is the transport
+name. Bundled and external transports share API validation, lifecycle and
+duplicate-name checks. Both run as trusted code. The gateway wheel includes
+these packages and their individual `README.md` files automatically.
+
+Keep provider tests and development utilities under the package’s `tests/`
+and `scripts/` directories. Before removing a plugin, remove its managed
+accounts and connections. Delete its package directory, then restart from
+source or rebuild and reinstall the wheel. Unknown transports are rejected
+during configuration validation.
+
 ## External packages
 
 Install only trusted packages. Entry points run in the gateway process with
@@ -76,8 +90,9 @@ incompatible versions fail startup. Declare capabilities and selectors as
 class attributes. Keep resource allocation in `startup`, not module scope.
 
 The public surface is `estuary_gateway.transports.contract` (types, hooks,
-errors and selectors), `http.execute`, `http.get_json` and the `wire.frames`,
-`wire.read_body` and `wire.object_json` helpers under `estuary_gateway.transports`.
+errors and selectors), `http.execute`, `http.get_json`, `http.catalog_limits`,
+`http.cooldown`, `http.error_body`, `http.failure`, `responses.read_stream`,
+`wire.dump`, `wire.loads`, `wire.frames`, `wire.read_body` and `wire.object_json` under `estuary_gateway.transports`.
 Gateway internals, built-in adapter implementations and database schemas are not
 plugin APIs. Namespace private SQLite tables by transport. Breaking changes
 to this surface require a new API version.
@@ -182,11 +197,11 @@ for an account receives the shared HTTP client selected by that account.
 
 Managed transports may expose local account preferences through `account_checkboxes(account)` and `set_account_checkbox(account, *, name, checked)`. The console renders those preferences in Configuration and saves them independently of connection drafts.
 
-Transports may additionally expose generic operator actions with `actions(upstream, account, services)` and `perform_action(upstream, account, services, *, name)`. Estuary validates and renders action metadata without provider branches; only the adapter knows action names or semantics. Actions are authenticated operator operations and may be marked destructive. Read-only refresh actions must not trigger credit spending.
+Transports may additionally expose generic operator actions with `actions(upstream, account, services)` and `perform_action(upstream, account, services, *, name)`. Estuary validates and renders action metadata without provider branches; only the adapter knows action names or semantics. Actions are authenticated operator operations and may be marked destructive. Read-only refresh actions must not trigger destructive operations.
 
 `availability` indicates that a transport provides provider observations. Availability window percentages are safe display data only: they must not be converted into admission caps or routing weights. The separate `blocked(deadline)` signal is transport-defined and may exclude an account until that deadline; invalid `health(status)` also excludes it. Omitted signals preserve current state, while reconnect and deadline expiry recover admission. Operator refresh actions use the selected account’s HTTP service independently of inference admission. A provider 429 is a temporary failure and must never create or imply an exhausted window.
 
-Managed-account inspection may return a generic `expirations` list containing `label`, `state`, `expires_at`, and `expired`. Set `available: true` for unexpired items to show in the compact list. Return only currently available actions and revalidate before spending. The operator console renders these values without provider-specific branches. Transports that spend provider credits persist an idempotency marker before submission. A failed or uncertain submission is not replayed automatically, and a consumed credit whose post-refresh fails remains blocked from another spend.
+Managed-account inspection may return a generic `expirations` list containing `label`, `state`, `expires_at`, and `expired`. Set `available: true` for unexpired items to show in the compact list. Return only currently available actions and revalidate before execution. The operator console renders these values without provider-specific branches.
 
 When a transport declares no selectors, Estuary supplies `priority`. Synchronous selectors take
 `(ordered_eligible_accounts, last_attempted_id)` and return one supplied

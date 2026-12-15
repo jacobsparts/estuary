@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from estuary_gateway import transports
+from estuary_gateway.transports import registry as transports
 from estuary_gateway.credentials import digest
 from estuary_gateway.gateway import Gateway
 
@@ -54,6 +54,34 @@ def test_external_plugin(tmp_path, monkeypatch):
 
     asyncio.run(run())
 
+def test_non_http_transport_without_base_url(monkeypatch):
+    from estuary_gateway.config import Config
+    from estuary_gateway.transports.registry import TRANSPORTS
+
+    class NonHTTP:
+        async def infer(self, body, model, upstream, account, stream, deadline, publish, services):
+            return {"id": "resp", "status": "completed", "output": []}
+
+    monkeypatch.setitem(TRANSPORTS, "non-http", NonHTTP)
+    non_http = Config(json.dumps({
+        "connections": {"local": {"transport": "non-http", "models": {"model": {}}}},
+        "routes": {"local": {"targets": [{"connection": "local", "model": "model"}]}},
+    }))
+    assert non_http.spec.connections["local"].base_url is None
+
+    with pytest.raises(ValueError, match="requires an upstream base URL"):
+        Config(json.dumps({
+            "connections": {"native": {"transport": "responses", "models": {"model": {}}}},
+            "routes": {"native": {"targets": [{"connection": "native", "model": "model"}]}},
+        }))
+
+
+def test_no_bundled_plugins(monkeypatch):
+    monkeypatch.setattr(transports.plugins, "__path__", [])
+    monkeypatch.setattr(transports, "entry_points", lambda group: [])
+    assert set(transports._discover()) == {"responses", "chat"}
+
+
 class Invalid:
     transport_api_version = 1
 
@@ -61,7 +89,7 @@ class Incompatible:
     transport_api_version = 2
 
 @pytest.mark.parametrize("name, target, message", [
-    ("codex", "Invalid", "Duplicate transport"),
+    ("responses", "Invalid", "Duplicate transport"),
     ("invalid.name", "Invalid", "Invalid transport name"),
     ("external", "Invalid", "async infer"),
     ("external", "Incompatible", "transport_api_version"),

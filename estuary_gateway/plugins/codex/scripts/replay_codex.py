@@ -12,7 +12,7 @@ import urllib.request
 import httpx
 
 URL = "https://chatgpt.com/backend-api/codex/responses"
-DB = Path(__file__).resolve().parents[1] / ".state/gateway.sqlite"
+DB = Path(__file__).resolve().parents[4] / ".state/gateway.sqlite"
 
 def prepare(attempt, variant):
     with closing(sqlite3.connect(DB.as_uri() + "?mode=ro", uri=True)) as db:

@@ -2,14 +2,13 @@ import asyncio
 import base64
 import json
 import sqlite3
-from pathlib import Path
 import time
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from estuary_gateway.transports.codex import Codex, DEFAULT_CLIENT_VERSION, VERSION_URL
+from estuary_gateway.plugins.codex.transport import Plugin, DEFAULT_CLIENT_VERSION, VERSION_URL
 from estuary_gateway.transports.contract import (AttemptFailure, ProjectionError, ProtocolError,
                                                  Services, Upstream)
 
@@ -45,7 +44,7 @@ def client(handler):
     return httpx.AsyncClient(transport=httpx.MockTransport(with_enrollment(handler)), trust_env=False)
 
 async def enrolled(handler, *, account_id="provider-one"):
-    adapter = Codex()
+    adapter = Plugin()
     database = sqlite3.connect(":memory:")
     await adapter.startup(database)
     http = client(handler)
@@ -295,7 +294,7 @@ def test_client_version_only_increases_and_survives_restart(tmp_path, monkeypatc
     async def no_poll(self):
         await asyncio.Future()
 
-    monkeypatch.setattr(Codex, "_poll_client_version", no_poll)
+    monkeypatch.setattr(Plugin, "_poll_client_version", no_poll)
 
     def metadata(request):
         assert str(request.url) == VERSION_URL
@@ -320,7 +319,7 @@ def test_client_version_only_increases_and_survives_restart(tmp_path, monkeypatc
         async with httpx.AsyncClient(transport=httpx.MockTransport(metadata)) as http:
             for expected_versions in [["0.200.9", "0.200.10"] + ["0.200.10"] * 4, ["0.200.10"]]:
                 database = sqlite3.connect(path)
-                adapter = Codex()
+                adapter = Plugin()
                 try:
                     await adapter.startup(database)
                     initial = DEFAULT_CLIENT_VERSION if len(expected_versions) > 1 else "0.200.10"
@@ -372,7 +371,7 @@ def test_catalog_requires_complete_authoritative_discovery():
 
 def test_invalid_projection_is_rejected_before_direct_provider_traffic():
     async def run():
-        adapter = Codex()
+        adapter = Plugin()
         database = sqlite3.connect(":memory:")
         await adapter.startup(database)
         http = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: pytest.fail("no request")))
@@ -418,11 +417,6 @@ def test_direct_and_proxy_accounts_use_their_selected_shared_clients(tmp_path):
                 await http.aclose()
             gateway.store.db.close()
     asyncio.run(run())
-
-def test_codex_transport_switch_uses_its_only_supported_auth_mode():
-    source = (Path(__file__).parents[1] / "ui" / "app.js").read_text()
-    assert "if (!supported.auth.includes(conn.auth ?? 'none')) conn.auth = supported.auth[0] ?? 'none';" in source
-    assert "if (!supported.base_url) delete conn.base_url;" in source
 
 def reset_usage(*, used=95, reset=None):
     return {"rate_limit": {
@@ -566,7 +560,7 @@ def test_stagger_ping_publishes_usage_from_a_real_inference_request():
 
 
 def test_reset_aware_first_fill_reserves_last_five_percent(monkeypatch):
-    adapter = Codex()
+    adapter = Plugin()
     other = SimpleNamespace(id="other")
     now = 1000
     windows = {ACCOUNT.id: [(1100, 95)], other.id: [(1200, 60)]}
@@ -597,7 +591,7 @@ def test_reset_aware_first_fill_reserves_last_five_percent(monkeypatch):
 @pytest.mark.parametrize("kind, stage", [(None, "first byte"),
     ("response.created", "thinking idle"), ("response.output_text.delta", "answering idle")])
 def test_codex_stream_stall(monkeypatch, kind, stage):
-    monkeypatch.setattr("estuary_gateway.transports.codex.PROGRESS_TIMEOUT_S", 0.02)
+    monkeypatch.setattr("estuary_gateway.plugins.codex.transport.PROGRESS_TIMEOUT_S", 0.02)
 
     class Stalled(httpx.AsyncByteStream):
         async def __aiter__(self):
@@ -609,7 +603,7 @@ def test_codex_stream_stall(monkeypatch, kind, stage):
         response = httpx.Response(200, stream=Stalled())
         try:
             with pytest.raises(AttemptFailure, match=stage) as exc:
-                await Codex()._consume(response, UPSTREAM.max_bytes, None, Services(), ACCOUNT.id,
+                await Plugin()._consume(response, UPSTREAM.max_bytes, None, Services(), ACCOUNT.id,
                                        asyncio.get_running_loop().time() + 0.02)
             assert exc.value.client_status == 504
         finally:
@@ -624,15 +618,15 @@ def test_codex_promotes_leading_system_only(content):
     user = {"role": "user", "content": "hi"}
     developer = {"role": "developer", "content": "later"}
     body = {"input": [system, user, developer], "reasoning": {"effort": "medium"}}
-    result = Codex()._payload(body, "test")
+    result = Plugin()._payload(body, "test")
     assert result["instructions"] == "first\n\nsecond"
     assert result["input"] == [user, developer]
     assert result["reasoning"] == body["reasoning"]
     assert body["input"][0]["role"] == "system"
-    explicit = Codex()._payload({**body, "instructions": "existing"}, "test")
+    explicit = Plugin()._payload({**body, "instructions": "existing"}, "test")
     assert explicit["instructions"] == "existing"
     assert explicit["input"][0] == {**system, "role": "developer"}
-    assert Codex()._payload({"input": [developer, user]}, "test")["input"] == [developer, user]
+    assert Plugin()._payload({"input": [developer, user]}, "test")["input"] == [developer, user]
 
 @pytest.mark.parametrize("cycle", ["for x in []:pass\n", "end=0\n" + "a" * 797 + "\n"])
 def test_codex_aborts_exact_loop_before_terminal(cycle):
@@ -641,14 +635,14 @@ def test_codex_aborts_exact_loop_before_terminal(cycle):
         stream = "".join("data: " + json.dumps({"type": "response.output_text.delta",
                          "delta": text[i:i+37]}) + "\n\n" for i in range(0, len(text), 37))
         with pytest.raises(AttemptFailure, match="repeated output") as exc:
-            await Codex()._consume(httpx.Response(200, text=stream), UPSTREAM.max_bytes,
+            await Plugin()._consume(httpx.Response(200, text=stream), UPSTREAM.max_bytes,
                                    None, Services(), ACCOUNT.id, asyncio.get_running_loop().time() + 5)
         assert exc.value.retryable and exc.value.kind == "target_failure"
         assert exc.value.client_status == 502
     asyncio.run(run())
 
 def test_codex_guard_ignores_noncycles_and_separate_parts():
-    from estuary_gateway.transports.codex import _LoopGuard
+    from estuary_gateway.plugins.codex.transport import _LoopGuard
     guard = _LoopGuard()
     guard.check(0, "".join(f"same line\n{i}\n" for i in range(2000)))
     guard.check(1, "same line\n" * 600)
@@ -669,7 +663,7 @@ def test_codex_repairs_terminal_stream_output():
             published.append(event)
         published = []
         stream = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
-        raw, result = await Codex()._consume(httpx.Response(200, text=stream), UPSTREAM.max_bytes,
+        raw, result = await Plugin()._consume(httpx.Response(200, text=stream), UPSTREAM.max_bytes,
                                               publish, Services(), ACCOUNT.id,
                                               asyncio.get_running_loop().time() + 60)
         assert raw["output"] == []
@@ -679,9 +673,8 @@ def test_codex_repairs_terminal_stream_output():
     asyncio.run(run())
 
 
-def test_fixed_endpoint_and_non_http_transports_do_not_require_base_url(monkeypatch):
+def test_fixed_endpoint_does_not_require_base_url():
     from estuary_gateway.config import Config
-    from estuary_gateway.transports import TRANSPORTS
 
     codex = Config(json.dumps({
         "connections": {"codex": {"transport": "codex", "auth": "managed", "models": {"gpt-codex": {}}}},
@@ -695,20 +688,3 @@ def test_fixed_endpoint_and_non_http_transports_do_not_require_base_url(monkeypa
                                           "models": {"gpt-codex": {}}}},
                 "routes": {"codex": {"targets": [{"connection": "codex", "model": "gpt-codex"}]}},
             }))
-
-    class NonHTTP:
-        async def infer(self, body, model, upstream, account, stream, deadline, publish, services):
-            return {"id": "resp", "status": "completed", "output": []}
-
-    monkeypatch.setitem(TRANSPORTS, "non-http", NonHTTP)
-    non_http = Config(json.dumps({
-        "connections": {"local": {"transport": "non-http", "models": {"model": {}}}},
-        "routes": {"local": {"targets": [{"connection": "local", "model": "model"}]}},
-    }))
-    assert non_http.spec.connections["local"].base_url is None
-
-    with pytest.raises(ValueError, match="requires an upstream base URL"):
-        Config(json.dumps({
-            "connections": {"native": {"transport": "responses", "models": {"model": {}}}},
-            "routes": {"native": {"targets": [{"connection": "native", "model": "model"}]}},
-        }))

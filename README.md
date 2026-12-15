@@ -29,10 +29,10 @@ by default. Estuary is a single Python process; it does not host models itself.
 | [Usage](docs/USAGE.md) | Connections, public routes, client keys, JSON and streaming requests |
 | [Operations](docs/OPERATIONS.md) | Request inspection, config reloads, credential rotation and backups |
 | [Configuration](docs/CONFIGURATION.md) | Connections, routing, retries, model discovery and quotas |
-| [Codex accounts](docs/CODEX.md) | Managed enrollment, provider usage and reset credits |
+| [Codex plugin](estuary_gateway/plugins/codex/README.md) | Installed by default; managed enrollment, provider usage and reset credits |
 | [Operator credential API](docs/OPERATOR-API.md) | Managing credentials programmatically |
 | [Architecture](docs/ARCHITECTURE.md) | Request lifecycle, persistence and process boundaries |
-| [Transport plugins](docs/TRANSPORTS.md) | Installing and implementing external transports |
+| [Transport plugins](docs/TRANSPORTS.md) | Installing and implementing bundled and external transports |
 
 Chat Completions is an **upstream** option, not a client endpoint. Historical
 planning and audit notes are in [docs/archive](docs/archive/README.md).

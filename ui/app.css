@@ -104,8 +104,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .provider-usage-row { display: flex; align-items: center; gap: 6px; }
 .provider-usage-row > table { flex: 1; min-width: 0; }
 .provider-refresh-actions { display: flex; flex: none; gap: 4px; }
-.provider-credit-row { display: flex; align-items: flex-start; gap: 4px 8px; }
-.provider-credit-list { display: grid; flex: 1; gap: 2px; }
+.provider-expiration-row { display: flex; align-items: flex-start; gap: 4px 8px; }
+.provider-expiration-list { display: grid; flex: 1; gap: 2px; }
 .provider-summary button { padding: 1px 5px; }
 .provider-summary .provider-refresh { font-size: 1.15rem; line-height: 1; min-width: 25px; min-height: 24px; }
 .provider-windows :is(th, td):not(.nowrap) { min-width: 0; padding: 1px 6px 1px 0; border: 0; }

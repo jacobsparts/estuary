@@ -1,0 +1,1 @@
+"""Managed Codex transport plugin."""

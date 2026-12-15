@@ -101,7 +101,7 @@ const fieldHelp = {
   target_retry: "Extra consecutive attempts on the same target per pass after a timeout or transient failure. Default: 0. Wait for cooldown only if it and the full target timeout fit in the remaining route time.",
   route_retry: "Extra passes through the target list after the first pass. Default: 1 (up to two passes total). Every attempt must still fit the remaining route time.",
   target_timeout_s: "Maximum duration of each target attempt on this route in seconds, including streaming. Default: 300 seconds. Waiting for capacity does not count against this limit.",
-  force_stream: "Request upstream streaming for all models on this connection, even for clients that request JSON. Codex always streams upstream.",
+  force_stream: "Request upstream streaming for all models on this connection, even for clients that request JSON.",
 };
 
 const validName = name => name.trim() && [...name].length <= 256 &&
@@ -463,8 +463,8 @@ createApp({setup() {
         refreshActions.length ? h('div', {class: 'provider-refresh-actions'}, refreshActions.map(actionButton)) : null,
         windows,
       ]) : null,
-      items.length || otherActions.length ? h('div', {class: 'provider-credit-row'}, [
-        h('div', {class: 'provider-credit-list'}, items.map((item, i) =>
+      items.length || otherActions.length ? h('div', {class: 'provider-expiration-row'}, [
+        h('div', {class: 'provider-expiration-list'}, items.map((item, i) =>
           h('small', {key: i}, `${item.label} · expires in ${remainingDaysHours(item.expires_at, now)}`))),
         ...otherActions.map(actionButton),
       ]) : null,
@@ -841,8 +841,6 @@ createApp({setup() {
   }
   function alignTransport(conn, name) {
     const supported = transportCapabilities(name);
-    // Switching transports selects the only supported authentication mode; this
-    // makes Codex managed immediately while preserving explicit supported choices.
     if (!supported.auth.includes(conn.auth ?? 'none')) conn.auth = supported.auth[0] ?? 'none';
     if (!supported.base_url) delete conn.base_url;
     if (!supported.catalog) delete conn.catalog_polling;

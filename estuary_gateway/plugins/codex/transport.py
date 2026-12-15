@@ -10,11 +10,11 @@ import uuid
 
 import httpx
 
-from .contract import (AccountCheckbox, AttemptFailure, Capabilities, Interaction, ProjectionError, ProtocolError,
+from estuary_gateway.transports.contract import (AccountCheckbox, AttemptFailure, Capabilities, Interaction, ProjectionError, ProtocolError,
                        ProviderAction, Roster, StreamFailure)
-from .http import catalog_limits, cooldown, error_body, failure
-from .responses import Responses
-from .wire import dump, loads, read_body
+from estuary_gateway.transports.http import catalog_limits, cooldown, error_body, failure
+from estuary_gateway.transports.responses import read_stream
+from estuary_gateway.transports.wire import dump, loads, read_body
 
 ISSUER = "https://auth.openai.com"
 CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
@@ -362,9 +362,10 @@ class _LoopGuard:
                                              diagnostics=f"Exact output loop: period {period} over 8192 characters",
                                              retryable=True)
 
-class Codex:
+class Plugin:
     """Application-lifetime adapter; all attempt state is request-local."""
 
+    transport_api_version = 1
     capabilities = Capabilities(auth=("managed",), proxy=True, http=True, catalog=True, managed=True,
                                 availability=True)
     async_selection_strategies = {"reset-aware": "select_reset_aware"}
@@ -642,7 +643,7 @@ class Codex:
 
     @staticmethod
     async def _raw(method, url, services, *, headers, content=b"", limit=1024 * 1024):
-        Codex._require_http(services)
+        Plugin._require_http(services)
         response = await services.http.send(httpx.Request(method, url, content=content, headers=headers), stream=True)
         try:
             return response.status_code, response.headers, await read_body(response, limit)
@@ -1085,9 +1086,8 @@ class Codex:
         loop = asyncio.get_running_loop()
         stage, expires = "first byte", first_deadline
 
-        def observe(event):
+        def observe(kind, event):
             nonlocal stage, expires
-            kind = event.get("type", "")
             if kind == "response.output_text.delta" and isinstance(event.get("delta"), str):
                 part = (event.get("item_id"), event.get("output_index"), event.get("content_index"))
                 guard.check(part, event["delta"])
@@ -1104,14 +1104,16 @@ class Codex:
             if kind in ("response.output_text.delta", "response.output_item.added", "response.output_item.done",
                         "response.function_call_arguments.delta", "response.function_call_arguments.done"):
                 events.append(event)
-            if event.get("type") != "codex.rate_limits":
-                return
+            if kind != "codex.rate_limits":
+                return True
             rows = stream_windows(event)
             self._save_usage(account_id, rows)
             if services.availability is not None:
                 services.availability(rows)
             if services.blocked is not None and stream_blocked_until(event) is not None:
                 services.blocked(stream_blocked_until(event))
+            return False
+
         async def read_frame(source):
             async with asyncio.timeout_at(expires):
                 return await anext(source)
@@ -1123,8 +1125,7 @@ class Codex:
             return _repair_result([*events, event])
 
         try:
-            return await Responses._stream(response, limit, publish, observe, read_frame=read_frame,
-                                           finish=finish)
+            return await read_stream(response, limit, publish, observe, read_frame=read_frame, finish=finish)
         except TimeoutError:
             raise AttemptFailure("target_failure", f"Codex stream stalled ({stage})", status=504,
                                  client_status=504, retryable=True) from None

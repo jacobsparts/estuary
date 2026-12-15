@@ -574,18 +574,19 @@ def test_managed_key_lifecycle(service):
     asyncio.run(run())
 
 
+def test_transport_switch_uses_its_only_supported_auth_mode():
+    source = (Path(__file__).parents[1] / "ui" / "app.js").read_text()
+    assert "if (!supported.auth.includes(conn.auth ?? 'none')) conn.auth = supported.auth[0] ?? 'none';" in source
+    assert "if (!supported.base_url) delete conn.base_url;" in source
+
 def test_operator_credential_pools(service, monkeypatch):
     async def run():
         async with service() as (gw, ui, _):
             await sign_in(ui)
             initial = (await ui.get("/api/config")).json()
             assert initial["upstream"] == {"native": [], "compatible": []}
-            assert initial["credential_selections"] == {name: (["reset-aware"] if name == "codex" else ["priority", "round-robin"])
-                                                       for name in initial["transports"]}
-            assert initial["transport_capabilities"]["codex"] == {
-                "auth": ["managed"], "proxy": True, "base_url": False, "http": True,
-                "catalog": True, "quota": False, "managed": True,
-                "availability": True}
+            for name in ("responses", "chat"):
+                assert initial["credential_selections"][name] == ["priority", "round-robin"]
             assert initial["transport_capabilities"]["responses"]["base_url"] is True
             values = json.loads(initial["text"])["connections"]
             values["native"]["auth"] = "api_key"
