@@ -489,6 +489,13 @@ def test_request_inspection_discovery_and_model_probe(service):
             assert attempt["charged"] and attempt["elapsed"] >= 0
             listed = (await ui.get("/api/requests")).json()["requests"]
             assert len(listed) == 4 and listed[1]["selected"] == row["selected"]
+            assert listed[0]["elapsed"] is None
+            assert listed[1]["elapsed"] == attempt["elapsed"]
+            target = gw.config.spec.routes["demo-auto"].targets[0]
+            aid = gw.store.attempt(int(rid), target, None)
+            gw.store.finished_attempt(aid, 1.25, "failure", 503, None, None, None)
+            updated = (await ui.get("/api/requests")).json()["requests"]
+            assert updated[1]["elapsed"] == pytest.approx(attempt["elapsed"] + 1.25)
             failures = (await ui.get("/api/requests?failed=1")).json()["requests"]
             assert [row["id"] for row in failures] == [missing.headers["x-request-id"], failed.headers["x-request-id"]]
             assert (await ui.get("/api/requests/9223372036854775808")).status_code == 404

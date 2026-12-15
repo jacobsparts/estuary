@@ -255,7 +255,8 @@ class Store:
             self.db.execute("DELETE FROM provider_health WHERE credential_id=?", (credential_id,))
 
     def list_requests(self, failed=False, before=None):
-        return [dict(r) for r in self.db.execute("SELECT id,started,route,status,outcome,selected FROM requests"
+        return [dict(r) for r in self.db.execute("SELECT id,started,route,status,outcome,selected,"
+                " (SELECT sum(elapsed) FROM attempts WHERE request_id=requests.id) AS elapsed FROM requests"
                 " WHERE id <= ? AND (?=0 OR outcome NOT IN ('success','incomplete')) ORDER BY id DESC LIMIT 101",
                 (before - 1 if before is not None else 2**63 - 1, failed))]
 

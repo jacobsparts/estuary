@@ -511,10 +511,12 @@ createApp({setup() {
     ];
   }
   function requestList() {
-    return card('Recent requests', [requests.value?.length ? table(['ID', 'Started', 'Route', 'HTTP', 'Outcome', 'Selected target'], requests.value.map(row => [
-      link(`#${row.id}`, `/logs/${row.id}`), time(row.started), row.route, row.status == null ? '—' : String(row.status),
-      badge(row.outcome ?? 'In progress', row.outcome === 'success' ? 'good' : row.outcome ? 'warning' : ''), pair(row.selected),
-    ]), 'Recent requests', [0, 1, 3, 4]) : status(loading.value ? 'Loading requests…' : 'No matching requests.'),
+    return card('Recent requests', [requests.value?.length ? table(['ID', 'Elapsed', 'HTTP', 'Outcome', 'Route', 'Selected target'], requests.value.map(row => [
+      link(`#${row.id}`, `/logs/${row.id}`), row.elapsed == null ? '—' : `${number(row.elapsed)}s`,
+      row.status == null ? '—' : String(row.status),
+      badge(row.outcome ?? 'In progress', row.outcome === 'success' ? 'good' : row.outcome ? 'warning' : ''),
+      row.route, pair(row.selected),
+    ]), 'Recent requests', [0, 1, 2, 3]) : status(loading.value ? 'Loading requests…' : 'No matching requests.'),
       ...(nextBefore.value !== null ? [button('Load older', () => refresh({before: nextBefore.value}), {disabled: loading.value})] : []),
       ...(browsingOlder.value && auto.value ? [status('Live refresh is paused while browsing older requests. Refresh to return to the latest page.')] : []),
     ],
@@ -522,19 +524,33 @@ createApp({setup() {
       const path = event.target.checked ? '/logs?failed=1' : '/logs'; history.pushState(null, '', path); syncLocation();
     }}), 'Failures only']));
   }
+  function tokenFacts(response, raw) {
+    // Chat projection defaults missing counts to zero. Prefer the provider's reported fields.
+    const usage = raw?.usage ?? response?.usage;
+    if (!usage) return {};
+    const counts = {
+      'Input tokens': usage.input_tokens ?? usage.prompt_tokens,
+      'Cached input tokens': usage.input_tokens_details?.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens,
+      'Output tokens': usage.output_tokens ?? usage.completion_tokens,
+    };
+    return Object.fromEntries(Object.entries(counts)
+      .filter(([, count]) => Number.isSafeInteger(count) && count >= 0)
+      .map(([label, count]) => [label, number(count)]));
+  }
   function requestDetails() {
     const data = detail.value;
     if (!data) return link('← Request list', '/logs');
     const row = data.request;
     return [link('← Request list', '/logs'), card(`Request #${row.id}`, [
       h('dl', {class: 'facts'}, Object.entries({Route: row.route, Started: time(row.started), HTTP: row.status,
-        Outcome: row.outcome ?? 'In progress', Selected: pair(row.selected)}).map(([k, v]) => h('div', [h('dt', k), h('dd', v ?? '—')]))),
+        Outcome: row.outcome ?? 'In progress', Selected: pair(row.selected),
+        ...tokenFacts(row.result, data.attempts.at(-1)?.raw)}).map(([k, v]) => h('div', [h('dt', k), h('dd', v ?? '—')]))),
       dump('Client request body', row.body), dump('Client result / stream events', row.result), dump('Routing decisions, scores and skips', row.decisions),
     ]), card(`Attempts · ${data.attempts.length}`, data.attempts.length ? data.attempts.map(a => h('section', {class: 'subcard', key: a.id}, [
       h('h3', `#${a.id} · ${a.connection} / ${a.model}`),
       h('dl', {class: 'facts'}, Object.entries({Started: time(a.started), Elapsed: a.elapsed == null ? null : `${number(a.elapsed)}s`,
         Outcome: a.outcome ?? 'In progress', HTTP: a.status, Charged: a.charged ? 'Yes' : 'No', 'Charged at': time(a.charged_at),
-        Detail: a.detail}).map(([k,v]) => h('div', [h('dt', k), h('dd', v ?? '—')]))),
+        Detail: a.detail, ...(data.attempts.length > 1 ? tokenFacts(a.projected, a.raw) : {})}).map(([k,v]) => h('div', [h('dt', k), h('dd', v ?? '—')]))),
       dump('Upstream request body', a.sent), dump('Raw upstream response / frames', a.raw), dump('Projected response', a.projected),
     ])) : [status('No upstream attempts recorded.')])];
   }
